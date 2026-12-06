@@ -1,66 +1,61 @@
-use anyhow::{bail, Result};
-use url::form_urlencoded;
-
-#[derive(Debug, Default)]
-pub struct JoinRequest {
+#[derive(Clone, Debug)]
+pub struct LaunchRequest {
     pub place_id: String,
     pub ticket: String,
     pub year: String,
     pub job_id: String,
 }
-
-pub fn parse_uri(input: &str) -> Result<JoinRequest> {
-    let mut result = JoinRequest { year: "2020".into(), ..Default::default() };
-    if input.trim().is_empty() {
-        return Ok(result);
-    }
-
-    let raw = input.trim()
-        .strip_prefix("hexium://")
-        .or_else(|| input.strip_prefix("HEXIUM://"))
-        .or_else(|| input.strip_prefix("bbclient://"))
-        .or_else(|| input.strip_prefix("BBCLIENT://"))
-        .unwrap_or(input);
-
-    let query = raw.split_once('?').map(|(_, q)| q).unwrap_or(raw);
-    if query.contains('=') || query.contains('&') {
-        for (key, value) in form_urlencoded::parse(query.as_bytes()) {
-            match key.to_ascii_lowercase().as_str() {
-                "place" | "placeid" => result.place_id = value.into_owned(),
-                "ticket" => result.ticket = value.into_owned(),
-                "year" => result.year = value.into_owned(),
-                "jobid" | "gameid" | "guid" => result.job_id = value.into_owned(),
-                _ => {}
+impl Default for LaunchRequest { fn default() -> Self { Self { place_id:String::new(), ticket:String::new(), year:"2020".into(), job_id:String::new() } } }
+impl LaunchRequest {
+    pub fn parse(input: &str) -> Self {
+        let mut out = Self { year: "2020".into(), ..Default::default() };
+        let raw = input.strip_prefix("hexium://").or_else(|| input.strip_prefix("HEXIUM://"))
+            .or_else(|| input.strip_prefix("bbclient://")).or_else(|| input.strip_prefix("BBCLIENT://")).unwrap_or(input);
+        let decoded = urlencoding::decode(raw).map(|v| v.into_owned()).unwrap_or_else(|_| raw.to_string());
+        let query = decoded.split_once('?').map(|(_, q)| q).unwrap_or(&decoded);
+        if query.contains('=') || query.contains('&') {
+            for pair in query.split('&') {
+                let Some((k,v)) = pair.split_once('=') else { continue };
+                match k.trim().to_ascii_lowercase().as_str() {
+                    "place" | "placeid" => out.place_id = v.trim().into(),
+                    "ticket" => out.ticket = v.trim().into(),
+                    "year" => out.year = v.trim().into(),
+                    "jobid" | "gameid" | "guid" => out.job_id = v.trim().into(),
+                    _ => {}
+                }
             }
+        } else {
+            let parts: Vec<_> = decoded.split('+').collect();
+            if let Some(v) = parts.first() { out.place_id = v.trim().into(); }
+            if let Some(v) = parts.get(1) { out.ticket = v.trim().into(); }
+            if let Some(v) = parts.get(2) { out.year = v.trim().into(); }
+            if let Some(v) = parts.get(3) { out.job_id = v.trim().into(); }
         }
-    } else {
-        let parts: Vec<_> = query.split('+').filter(|s| !s.is_empty()).collect();
-        if let Some(v) = parts.get(0) { result.place_id = (*v).to_string(); }
-        if let Some(v) = parts.get(1) { result.ticket = (*v).to_string(); }
-        if let Some(v) = parts.get(2) { result.year = (*v).to_string(); }
-        if let Some(v) = parts.get(3) { result.job_id = (*v).to_string(); }
+        out
     }
-
-    if !result.place_id.is_empty() && !result.place_id.chars().all(|c| c.is_ascii_digit()) {
-        bail!("The game link contains an invalid place ID.");
-    }
-    Ok(result)
 }
-
-#[cfg(test)]
-mod tests {
+#[cfg(test)] mod tests {
     use super::*;
-    #[test]
-    fn parses_query_uri() {
-        let p = parse_uri("hexium://join?placeId=123&ticket=abc&year=2020&jobId=xyz").unwrap();
-        assert_eq!(p.place_id, "123");
-        assert_eq!(p.ticket, "abc");
-        assert_eq!(p.job_id, "xyz");
-    }
-    #[test]
-    fn parses_legacy_positional_uri() {
-        let p = parse_uri("bbclient://123+abc+2018+server").unwrap();
-        assert_eq!(p.year, "2018");
-        assert_eq!(p.job_id, "server");
-    }
+    #[test] fn parses_query_uri() { let r=LaunchRequest::parse("hexium://?placeId=123&ticket=abc&year=2021&jobId=xyz"); assert_eq!(r.place_id,"123"); assert_eq!(r.year,"2021"); assert_eq!(r.job_id,"xyz"); }
+    #[test] fn parses_legacy_plus_uri() { let r=LaunchRequest::parse("bbclient://123+abc+2018+server"); assert_eq!(r.ticket,"abc"); assert_eq!(r.year,"2018"); }
 }
+
+#[cfg(windows)]
+pub fn register_windows() -> anyhow::Result<()> {
+    use std::process::Command;
+    let exe = std::env::current_exe()?;
+    for scheme in ["hexium", "bbclient"] {
+        let key = format!("HKCU\\Software\\Classes\\{scheme}");
+        let description = format!("URL:{scheme} Protocol");
+        let command = format!("\"{}\" \"%1\"", exe.display());
+        let status = Command::new("reg.exe").arg("add").arg(&key).arg("/ve").arg("/d").arg(description).arg("/f").status()?;
+        if !status.success() { anyhow::bail!("Could not register {scheme} URI scheme"); }
+        let _ = Command::new("reg.exe").arg("add").arg(&key).arg("/v").arg("URL Protocol").arg("/d").arg("").arg("/f").status()?;
+        let sub = format!("{key}\\shell\\open\\command");
+        let status = Command::new("reg.exe").arg("add").arg(&sub).arg("/ve").arg("/d").arg(command).arg("/f").status()?;
+        if !status.success() { anyhow::bail!("Could not register {scheme} launch command"); }
+    }
+    Ok(())
+}
+#[cfg(not(windows))]
+pub fn register_windows() -> anyhow::Result<()> { Ok(()) }

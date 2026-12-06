@@ -1,57 +1,53 @@
-# Hexium Launcher (Rust port)
+# Hexium Launcher (Rust)
 
-This repository is a Rust reimplementation of the core Windows launcher flow from the supplied C# source.
+A lightweight, open-source Windows launcher for the **Hexium Roblox revival**. This is a bootstrapper for the Hexium game client; it is not a Roblox application, game browser, avatar editor, or game engine.
 
-## Current implementation
+## What this launcher does
 
-- Parses `hexium://` and legacy `bbclient://` links.
-- Registers both URI schemes under the current Windows user.
-- Supports the 2020, 2021, 2018 and 2016 client profiles using the URLs and SHA-256 values from the supplied source.
-- Downloads the client archive, verifies its SHA-256, extracts it with path traversal protection, then verifies the executable hash.
-- Writes and verifies `AppSettings.xml`.
-- Resolves place year using the Hexium API when the link does not specify a year.
-- Polls `PlaceLauncher.ashx` until the server reports status 2 and a non-empty `joinScriptUrl`.
-- Starts the selected client with the corresponding authentication and join arguments.
-- Writes `launcher.log` in `%LOCALAPPDATA%\Hexium`.
+- Accepts `hexium://` and legacy `bbclient://` launch links.
+- Installs the Hexium 2020, 2021, 2018 and 2016 clients using the original Hexium download URLs.
+- Uses the original archive and executable SHA-256 values before accepting a client install.
+- Writes the appropriate `AppSettings.xml` BaseUrl.
+- Waits for the Hexium `PlaceLauncher.ashx` endpoint to report that the game server is ready.
+- Starts the correct client with the original negotiate, join and ticket arguments.
+- Stores client files under `%LOCALAPPDATA%\Hexium`.
 
-## Not yet ported
-
-This is a first Rust port of the core join/install path, **not feature parity with the C# launcher yet**. The following source features still need dedicated Rust implementations and testing:
-
-- Launcher self-update via `launcher-manifest.json`.
-- Discord Rich Presence named-pipe IPC.
-- FPS memory patching.
-- `ClientKeyResign` behavior.
-- Voice helper download/startup.
-- Legacy policy/cache repair and migration logic.
-- The original WinForms progress UI and cancellation controls.
-- The original hardened `CreateProcessW` mitigation setup.
-
-The original C# source should remain the behavioral reference for those components. This port deliberately does not claim those features are implemented.
-
-## Requirements
-
-- Windows 10 or Windows 11
-- Rust stable toolchain (`rustup` / `cargo`)
-- Internet access to the Hexium endpoints
+The 2015 URI selection currently follows the original launcher's legacy URL behavior while using the default client profile, matching the original source's profile selection logic.
 
 ## Build
 
+Install the stable Rust toolchain, then run from Windows:
+
 ```powershell
-cargo test
 cargo build --release
 ```
 
-The executable will be at `target\release\hexium-launcher.exe`.
+The executable is `target\release\hexium-launcher.exe`.
 
-## Registering the URI handlers
+For a self-contained native Windows build, Rust does not require a separate .NET runtime. Build on Windows using the MSVC Rust target.
 
-Run the launcher once. It registers `hexium://` and `bbclient://` for the current Windows user. No administrator rights are requested.
+## URI formats
 
-## Security notes
+Query form:
 
-The client archives and executable are checked against the SHA-256 values embedded from the supplied C# project. HTTPS uses Rustls through Reqwest. Do not disable certificate verification. Review and update the pinned hashes whenever the official client packages change.
+```text
+hexium://?placeId=123&ticket=JOIN_TICKET&year=2020&jobId=SERVER_ID
+```
+
+Legacy positional form:
+
+```text
+bbclient://123+JOIN_TICKET+2020+SERVER_ID
+```
+
+## Porting status
+
+This is an active Rust rewrite, not yet a feature-complete replacement for the C# launcher. The client profile/install/verification/join path and a native Rust UI are present. Remaining parity work includes Windows protocol registration/unregistration, launcher self-update and safe handoff, original policy/cache repair routines, voice helper lifecycle, Discord IPC Rich Presence, FPS memory patching, ClientKeyResign, and hardened process creation. Those components must be ported and tested before calling this a full replacement.
+
+## Security
+
+Client archives and executables are checked against the SHA-256 values embedded in the original launcher source. TLS uses `reqwest` with Rustls and the platform's standard WebPKI roots. The bundled legacy CA file is retained in `assets/cacert.pem` as a source asset, but custom-root validation has not yet been wired into the HTTP client.
 
 ## License
 
-See `LICENSE`.
+See [LICENSE](LICENSE).
