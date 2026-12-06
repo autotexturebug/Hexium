@@ -7,7 +7,6 @@ This project is a launcher for the Hexium Roblox revival, not a standalone Roblo
 ## Features
 
 - **Fully written in Rust:** Native Windows desktop application built with Rust and egui.
-- **Phoenix branding:** Custom red Hexium interface and launcher identity.
 - **Protocol support:** Registers `hexium://` and legacy `bbclient://` links with Windows.
 - **Multiple client versions:** Supports 2021, 2020, 2018, and 2016 clients. The 2015 option uses the legacy 2016 package.
 - **Development client:** Supports Hexium's Dev Client Mode for the 2020 client.
