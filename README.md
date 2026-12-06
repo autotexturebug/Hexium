@@ -1,53 +1,49 @@
 # Hexium Launcher (Rust)
 
-A lightweight, open-source Windows launcher for the **Hexium Roblox revival**. This is a bootstrapper for the Hexium game client; it is not a Roblox application, game browser, avatar editor, or game engine.
+A native Rust **launcher** for Hexium revival clients. This project is not a Roblox client or a replacement game engine: it installs the existing Hexium client and starts it when a `hexium://` or legacy `bbclient://` join link is opened.
 
-## What this launcher does
+## Current implementation
 
-- Accepts `hexium://` and legacy `bbclient://` launch links.
-- Installs the Hexium 2020, 2021, 2018 and 2016 clients using the original Hexium download URLs.
-- Uses the original archive and executable SHA-256 values before accepting a client install.
-- Writes the appropriate `AppSettings.xml` BaseUrl.
-- Waits for the Hexium `PlaceLauncher.ashx` endpoint to report that the game server is ready.
-- Starts the correct client with the original negotiate, join and ticket arguments.
-- Stores client files under `%LOCALAPPDATA%\Hexium`.
+- Windows 10/11 target and `%LOCALAPPDATA%\\Hexium` data directory
+- Registers `hexium://` and `bbclient://` for the current Windows user
+- Parses query-style and legacy positional join links
+- Selects the 2020, 2021, 2018, or 2016 client profile (2020 is the fallback)
+- Downloads client ZIPs over HTTPS and checks their SHA-256 before extraction
+- Rejects ZIP entries with unsafe paths
+- Verifies the installed client executable SHA-256
+- Writes the client `AppSettings.xml`, polls `PlaceLauncher.ashx`, and starts the client
+- Writes a launcher log to `%LOCALAPPDATA%\\Hexium\\launcher.log`
 
-The 2015 URI selection currently follows the original launcher's legacy URL behavior while using the default client profile, matching the original source's profile selection logic.
+The original icon, logo, certificate bundle, and license are retained in `assets/`.
 
-## Build
+## Build (Windows)
 
-Install the stable Rust toolchain, then run from Windows:
+Install the stable Rust toolchain from <https://rustup.rs/>. Then, from this folder:
 
 ```powershell
 cargo build --release
 ```
 
-The executable is `target\release\hexium-launcher.exe`.
+The executable will be at `target\\release\\hexium-launcher.exe`.
 
-For a self-contained native Windows build, Rust does not require a separate .NET runtime. Build on Windows using the MSVC Rust target.
+To run it:
 
-## URI formats
-
-Query form:
-
-```text
-hexium://?placeId=123&ticket=JOIN_TICKET&year=2020&jobId=SERVER_ID
+```powershell
+.\\target\\release\\hexium-launcher.exe
 ```
 
-Legacy positional form:
+To test a join link, pass it as the first argument:
 
-```text
-bbclient://123+JOIN_TICKET+2020+SERVER_ID
+```powershell
+.\\target\\release\\hexium-launcher.exe "hexium://join?placeId=123&ticket=YOUR_TICKET"
 ```
 
-## Porting status
+Do not commit real join tickets or session credentials.
 
-This is an active Rust rewrite, not yet a feature-complete replacement for the C# launcher. The client profile/install/verification/join path and a native Rust UI are present. Remaining parity work includes Windows protocol registration/unregistration, launcher self-update and safe handoff, original policy/cache repair routines, voice helper lifecycle, Discord IPC Rich Presence, FPS memory patching, ClientKeyResign, and hardened process creation. Those components must be ported and tested before calling this a full replacement.
+## Repository notes
 
-## Security
-
-Client archives and executables are checked against the SHA-256 values embedded in the original launcher source. TLS uses `reqwest` with Rustls and the platform's standard WebPKI roots. The bundled legacy CA file is retained in `assets/cacert.pem` as a source asset, but custom-root validation has not yet been wired into the HTTP client.
+This is the clean Rust project baseline. Features from the legacy C# launcher that are not listed under **Current implementation** (including Discord Rich Presence, FPS unlocker, voice helper management, client-key resigning, launcher self-update, and process-hardening behavior) have **not yet been ported**. They should be implemented and tested as separate Rust modules before being advertised as supported. No C# or .NET runtime is required by this project.
 
 ## License
 
-See [LICENSE](LICENSE).
+See [`assets/LICENSE`](assets/LICENSE).

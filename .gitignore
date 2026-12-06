@@ -1,3 +1,4 @@
-/target
-*.part
+/target/
 *.log
+*.tmp
+.DS_Store
