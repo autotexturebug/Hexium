@@ -1,4 +1,3 @@
-/target/
+/target
+*.pdb
 *.log
-*.tmp
-.DS_Store

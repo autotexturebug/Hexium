@@ -1,49 +1,35 @@
-# Hexium Launcher (Rust)
+# Hexium Launcher
 
-A native Rust **launcher** for Hexium revival clients. This project is not a Roblox client or a replacement game engine: it installs the existing Hexium client and starts it when a `hexium://` or legacy `bbclient://` join link is opened.
+Native Windows launcher for the Hexium Roblox revival clients. The launcher installs and starts existing client builds; it is not a Roblox client implementation.
 
-## Current implementation
+## Build
 
-- Windows 10/11 target and `%LOCALAPPDATA%\\Hexium` data directory
-- Registers `hexium://` and `bbclient://` for the current Windows user
-- Parses query-style and legacy positional join links
-- Selects the 2020, 2021, 2018, or 2016 client profile (2020 is the fallback)
-- Downloads client ZIPs over HTTPS and checks their SHA-256 before extraction
-- Rejects ZIP entries with unsafe paths
-- Verifies the installed client executable SHA-256
-- Writes the client `AppSettings.xml`, polls `PlaceLauncher.ashx`, and starts the client
-- Writes a launcher log to `%LOCALAPPDATA%\\Hexium\\launcher.log`
-
-The original icon, logo, certificate bundle, and license are retained in `assets/`.
-
-## Build (Windows)
-
-Install the stable Rust toolchain from <https://rustup.rs/>. Then, from this folder:
+Install the stable Rust toolchain and the MSVC C++ build tools. From this directory run:
 
 ```powershell
 cargo build --release
 ```
 
-The executable will be at `target\\release\\hexium-launcher.exe`.
+The executable is written to `target\release\hexium-launcher.exe`.
 
-To run it:
+## Runtime files
 
-```powershell
-.\\target\\release\\hexium-launcher.exe
-```
+Client files, configuration, and logs are stored in `%LOCALAPPDATA%\Hexium`.
 
-To test a join link, pass it as the first argument:
+## Supported client selection
 
-```powershell
-.\\target\\release\\hexium-launcher.exe "hexium://join?placeId=123&ticket=YOUR_TICKET"
-```
+The installer currently has verified package profiles for 2020, 2016, 2018, and 2021. The 2015 selection uses the legacy 2016 package profile because the source project did not contain a separate 2015 package manifest.
 
-Do not commit real join tickets or session credentials.
+## Included behavior
 
-## Repository notes
+- `hexium://` and `bbclient://` link parsing
+- Per-client archive and executable SHA-256 checks
+- Safe ZIP extraction
+- Client AppSettings.xml generation and verification
+- Place-year lookup and PlaceLauncher readiness polling
+- Windows protocol registration
+- Verified voice helper download and launch
+- Launcher update manifest validation and verified update download
+- Launcher UI, client install/repair, play, logging, and protocol removal
 
-This is the clean Rust project baseline. Features from the legacy C# launcher that are not listed under **Current implementation** (including Discord Rich Presence, FPS unlocker, voice helper management, client-key resigning, launcher self-update, and process-hardening behavior) have **not yet been ported**. They should be implemented and tested as separate Rust modules before being advertised as supported. No C# or .NET runtime is required by this project.
-
-## License
-
-See [`assets/LICENSE`](assets/LICENSE).
+The original project also includes process-memory FPS patching, client public-key resigning, process mitigation attributes, and Discord Rich Presence. Those native integrations have not been ported in this version and are not represented as working features. The update module downloads and verifies an update but does not yet replace the running executable.
