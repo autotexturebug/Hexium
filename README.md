@@ -1,93 +1,114 @@
 # Hexium Launcher
 
-# README MADE WITH AI IF YOU DONT UNDERSTAND SOMETHING ASK IN OUR DISCORD
+An open-source desktop launcher and URI protocol handler for the Hexium 2020 client, developed using C# and .NET WinForms.
 
-An open-source desktop launcher and URI protocol handler for the Hexium 2020 client, built with C# and .NET WinForms.
-
----
+> **Need help?** If something in this README is unclear or you run into an issue, feel free to ask in our Discord server.
 
 ## Features
 
-- **Protocol Handler**: Registers and handles `hexium://` (and legacy `bbclient://`) URI links directly from the browser.
-- **Client Management**: Automatically installs, extracts, and manages the client under `%LOCALAPPDATA%\Hexium`.
-- **Integrity Verification**: Verifies SHA-256 hashes for all client archives and executables before running.
-- **Automatic Updates**: Checks `/downloads/launcher-manifest.json` on launch to seamlessly download updates over HTTPS.
-- **Built-in FPS Unlocker**: Memory-safe frame rate limiter adjustments to lift the 60 FPS engine cap.
-- **Discord Rich Presence**: Displays in-game status, place details, and play session time on Discord.
-- **Bundled TLS Trust**: Includes an embedded root certificate authority bundle (`cacert.pem`) to ensure secure HTTPS connections across all Windows versions.
-
----
+- **URI Protocol Support** – Handles `hexium://` and legacy `bbclient://` links, allowing you to join games directly through your browser.
+- **Client Management** – Automatically downloads, installs, extracts, and manages the Hexium client in `%LOCALAPPDATA%\Hexium`.
+- **File Integrity Checks** – Verifies SHA-256 hashes of client archives and executables before launching.
+- **Automatic Updates** – Checks the launcher manifest at `/downloads/launcher-manifest.json` and downloads available updates over HTTPS.
+- **FPS Unlocker** – Adjusts the client's frame rate limit to remove the default 60 FPS cap.
+- **Discord Rich Presence** – Shows your current game, place information, and session duration on Discord.
+- **TLS Certificate Support** – Includes an embedded `cacert.pem` certificate bundle to help maintain secure HTTPS connections across Windows versions.
 
 ## Building from Source
 
-### Prerequisites
-- [.NET 6.0 SDK](https://dotnet.microsoft.com/download/dotnet/6.0) or higher
-- Windows 10/11 (or Linux with .NET SDK for cross-compilation)
-- Optional: Visual Studio 2022 or VS Code
+### Requirements
+
+- .NET 6.0 SDK or newer
+- Windows 10 or Windows 11
+- Visual Studio 2022 or VS Code (optional)
 
 ### 1. Clone the Repository
+
 ```bash
-git clone https://github.com/HexiumZIP/Launcher.git
+git clone https://github.com/autotexturebug/Hexium/Launcher.git
 cd Launcher
 ```
 
-### 2. Build Debug
+### 2. Build the Project
+
+To compile a debug build, run:
+
 ```bash
 dotnet build HexiumLauncher.csproj
 ```
 
-### 3. Build Production Release (Self-Contained Single File)
-To generate the final standalone executable that includes the .NET runtime and does not require users to install .NET separately:
+### 3. Publish a Release Build
+
+To create a standalone Windows executable with the .NET runtime included, run:
 
 ```bash
 dotnet publish HexiumLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o ./dist
 ```
 
-The published executable will be available at `./dist/HexiumLauncher.exe`.
+Once publishing is complete, the executable will be located at:
 
----
+```text
+./dist/HexiumLauncher.exe
+```
 
-## Security & False Positive Clarification
+Users will not need to install the .NET runtime separately.
 
-Because Hexium Launcher interacts with the system to install files, register URI schemes, and unlock client frame rates, automated antivirus sandboxes and heuristic scanners frequently trigger false positive warnings. The source code is completely open here for full transparency and verification.
+## Security Information
 
-### Frequently Asked Questions & Sandbox Detections
+Hexium Launcher interacts with Windows to install and update client files, register URI protocols, and adjust the game's frame rate settings.
 
-#### 1. "Unsigned Image Loaded Into LSASS Process" (Sigma Rule)
-* **What is it?** Windows delegates TLS/HTTPS certificate validation and security provider negotiations to Schannel (SSPI), which runs inside `lsass.exe` (Local Security Authority Subsystem Service).
-* **Why did it flag?** When the launcher makes HTTPS requests to check for game updates, Windows SSPI/Schannel inside `lsass.exe` processes the connection. Because HexiumLauncher is an independent project without an enterprise Authenticode certificate, security sandboxes flag ANY unsigned process communicating via SSPI/TLS with this generic rule.
-* **Is it touching credentials?** **No.** Hexium Launcher contains zero credential dumping, zero process injection into LSASS, and zero token manipulation. You can inspect the source code in [`Program.cs`](Program.cs) to verify all web requests are standard .NET `HttpClient` calls.
+Because of these operations, some antivirus products and automated sandbox environments may flag certain behaviors as suspicious. These detections should be investigated individually rather than automatically assumed to be false positives.
 
-#### 2. "Sysmon File Executable Creation Detected" (Sigma Rule)
-* **What is it?** This is an informational system auditing rule (Sysmon Event ID 29) that fires **every single time ANY executable (`.exe`) is written to disk**.
-* **Why did it flag?** The launcher's core job is to download and extract the game client (`HexiumPlayer.exe`) into `%LOCALAPPDATA%\Hexium`. Every installer and game launcher (Steam, Epic Games, Discord) triggers this exact rule.
+The project is open source, so its implementation can be reviewed directly.
 
-#### 3. "Is it a RAT or Keylogger?"
-* **No.** There are:
-  - **No keyboard hooks**: No calls to `SetWindowsHookEx`, `GetAsyncKeyState`, or keyboard capture APIs.
-  - **No remote access tools (RAT)**: No hidden reverse shells, command execution listeners, or unauthorized network sockets.
-  - **No background telemetry or credential scrapers**: The launcher only communicates with the official game endpoints to authenticate game join tickets and retrieve updates.
+### Common Sandbox Detections
 
-#### 4. Why does Windows Defender or SmartScreen show a warning?
-* Windows SmartScreen warns on all newly compiled, unsigned executables that do not have thousands of downloads or an expensive EV (Extended Validation) code-signing certificate ($300–$600/year).
+#### 1. Unsigned Image Loaded Into LSASS Process
 
----
+**What does this mean?**
 
-## Project Structure
+Windows uses the Security Support Provider Interface (SSPI) and Schannel for TLS connections and certificate validation. Some security monitoring rules flag unsigned applications that initiate network connections involving these Windows components.
 
-| File | Description |
-|---|---|
-| [`Program.cs`](Program.cs) | Main launcher entry point, UI forms, update engine, SHA-256 verification, and game process launching. |
-| [`HexiumLauncher.csproj`](HexiumLauncher.csproj) | .NET project configuration, build properties, and embedded resources. |
-| [`FpsUnlocker.cs`](FpsUnlocker.cs) | Frame cap unlocker that adjusts the 60 FPS scheduler delay in the game process memory. |
-| [`DiscordRpc.cs`](DiscordRpc.cs) | Discord Rich Presence IPC client. |
-| [`ClientKeyResign.cs`](ClientKeyResign.cs) | Cryptographic signature verification and client key patch validation. |
-| [`ProcessHardening.cs`](ProcessHardening.cs) | Process security mitigations and execution policy enforcement. |
-| [`app.manifest`](app.manifest) | Windows application manifest defining execution privileges (`asInvoker`) and DPI awareness. |
-| [`cacert.pem`](cacert.pem) | Shipped Mozilla CA certificate bundle for reliable TLS validation. |
+**Why might Hexium Launcher trigger it?**
 
----
+The launcher uses HTTPS to retrieve updates and communicate with its endpoints. Windows handles parts of TLS authentication through its security infrastructure, which may cause generic sandbox rules to generate alerts.
 
-## Contributing & Auditing
+This detection alone does not establish that the application is accessing credentials or performing malicious activity.
 
-Feel free to audit the source code, open issues, or submit pull requests. If you prefer to run only code you compiled yourself, follow the [Building from Source](#building-from-source) instructions above.
+#### 2. Sysmon File Executable Creation Detected
+
+**What does this mean?**
+
+Sysmon monitors executable file creation on Windows. Security rules may report an event whenever an application writes an executable to disk.
+
+**Why might Hexium Launcher trigger it?**
+
+The launcher downloads and extracts the Hexium client, including `HexiumPlayer.exe`, into its local installation directory.
+
+Executable creation is expected during this process, although the origin and integrity of downloaded files should always be verified.
+
+#### 3. Is Hexium Launcher a RAT or Keylogger?
+
+Hexium Launcher is intended to function as a game launcher, not a remote access tool or keylogger.
+
+The source code should be reviewed for the following behaviors:
+
+- Keyboard hooks or input monitoring.
+- Unauthorized remote command execution.
+- Hidden network listeners or reverse shells.
+- Credential collection or token theft.
+- Unauthorized background data collection.
+
+No security claim should replace an independent review of the actual source code.
+
+#### 4. Windows Defender and SmartScreen Warnings
+
+Windows may display warnings when running newly compiled or unsigned applications.
+
+This can happen because the executable has limited reputation or lacks an Authenticode digital signature.
+
+An unsigned application is not automatically malicious, but a SmartScreen warning should not be ignored. Only run builds from sources you trust and verify their integrity before use.
+
+## License
+
+Hexium Launcher is an open-source project. See the repository for licensing information and contribution guidelines.
