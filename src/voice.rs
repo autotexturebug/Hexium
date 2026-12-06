@@ -10,14 +10,24 @@ pub fn start(root: &Path, ticket: &str, client_pid: u32) -> Result<()> {
     let path = root.join("HexiumVoice.exe");
     let valid = path.is_file() && hash(&path).map(|v| v.eq_ignore_ascii_case(SHA256)).unwrap_or(false);
     if !valid {
-        let client = reqwest::blocking::Client::builder().timeout(Duration::from_secs(45)).build()?;
+        let client = crate::config::http_client(Duration::from_secs(45),&format!("HexiumLauncher/{}",crate::config::LAUNCHER_VERSION))?;
         let bytes = client.get(URL).send()?.error_for_status()?.bytes()?;
         let got = hex::encode(Sha256::digest(&bytes));
         if !got.eq_ignore_ascii_case(SHA256) { bail!("Voice helper failed SHA-256 verification."); }
-        fs::write(&path, &bytes)?;
+        let incoming = root.join("HexiumVoice.exe.incoming");
+        fs::write(&incoming, &bytes)?;
+        if !hash(&incoming)?.eq_ignore_ascii_case(SHA256) { let _ = fs::remove_file(&incoming); bail!("Voice helper staging file failed verification."); }
+        fs::rename(&incoming, &path)?;
     }
-    Command::new(&path).arg("--ticket").arg(ticket).arg("--base-url").arg("https://hexium.wtf")
-        .arg("--watch-pid").arg(client_pid.to_string()).spawn()?;
+    #[cfg(windows)] {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill").args(["/IM", "HexiumVoice.exe", "/T", "/F"]).creation_flags(0x08000000).status();
+    }
+    let mut command = Command::new(&path);
+    command.arg("--ticket").arg(ticket).arg("--base-url").arg("https://hexium.wtf")
+        .arg("--watch-pid").arg(client_pid.to_string()).current_dir(root);
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
+    command.spawn()?;
     Ok(())
 }
 

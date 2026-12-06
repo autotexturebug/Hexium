@@ -10,7 +10,7 @@ pub struct JoinRequest {
 }
 
 pub fn parse_uri(input: &str) -> Result<JoinRequest> {
-    let mut result = JoinRequest { year: "2020".into(), ..Default::default() };
+    let mut result = JoinRequest::default();
     if input.trim().is_empty() { return Ok(result); }
     let raw = input.trim();
     let raw = ["hexium://", "bbclient://"].iter()
@@ -37,7 +37,7 @@ pub fn parse_uri(input: &str) -> Result<JoinRequest> {
     if !result.place_id.is_empty() && !result.place_id.chars().all(|c| c.is_ascii_digit()) {
         bail!("The game link contains an invalid place ID.");
     }
-    if !matches!(result.year.as_str(), "2015" | "2016" | "2018" | "2020" | "2021") {
+    if !result.year.is_empty() && !matches!(result.year.as_str(), "2015" | "2016" | "2018" | "2020" | "2021") {
         result.year = "2020".into();
     }
     Ok(result)

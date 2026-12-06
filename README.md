@@ -1,35 +1,48 @@
 # Hexium Launcher
 
-Native Windows launcher for the Hexium Roblox revival clients. The launcher installs and starts existing client builds; it is not a Roblox client implementation.
+A Windows launcher for Hexium Roblox revival clients. It installs the selected client package, registers the `hexium://` and legacy `bbclient://` links, waits for the revival server, and starts the installed client. It is not a Roblox client implementation.
+
+## Included
+
+- Native Rust desktop interface with the red Phoenix Hexium branding.
+- `hexium://` and `bbclient://` URI parsing and per-user Windows protocol registration.
+- Client profiles for 2021, 2020, 2018, and 2016. The 2015 selection uses the legacy 2016 package, matching the original launcher behavior.
+- Dev Client Mode lookup and the original 2020 development client package.
+- Client archive and executable SHA-256 verification, safe ZIP extraction, and `AppSettings.xml` verification.
+- Place-year lookup, server readiness polling, job ID support, and client launch arguments.
+- Launcher self-update with manifest validation, download size checks, SHA-256 verification, process handoff, replacement, and restart.
+- First-run configuration, last-launch record, launcher logs, old-update cleanup, Start Menu shortcut, and Windows uninstall registration.
+- Legacy Roblox policy storage preparation with a backup, a one-time HTTP cache repair, and cross-process operation locks.
+- Stale Hexium process cleanup without terminating unrelated Roblox clients.
+- Optional process mitigation when creating the client process.
+- 1000 FPS memory patching for supported clients, including the original retry and maintenance behavior.
+- 2021 client key replacement with the Hexium public key.
+- Verified Hexium voice helper installation and startup.
+- Discord Rich Presence through the local Discord IPC pipe.
 
 ## Build
 
-Install the stable Rust toolchain and the MSVC C++ build tools. From this directory run:
+Install the stable Rust toolchain and the Visual Studio C++ build tools, then run from this directory:
 
 ```powershell
+cargo check --all-targets
+cargo test
 cargo build --release
 ```
 
-The executable is written to `target\release\hexium-launcher.exe`.
+The release executable is created at `target\release\hexium-launcher.exe`.
 
-## Runtime files
+The GitHub Actions workflow runs the same checks and release build on Windows for every push and pull request.
 
-Client files, configuration, and logs are stored in `%LOCALAPPDATA%\Hexium`.
+## Installation behavior
 
-## Supported client selection
+On startup, the launcher copies itself to `%LOCALAPPDATA%\Hexium\HexiumLauncher.exe`, registers the URI handlers for the current Windows user, and checks the Hexium update manifest in the background. Client packages are stored under `%LOCALAPPDATA%\Hexium`.
 
-The installer currently has verified package profiles for 2020, 2016, 2018, and 2021. The 2015 selection uses the legacy 2016 package profile because the source project did not contain a separate 2015 package manifest.
+Logs are written to `%LOCALAPPDATA%\Hexium\launcher.log`. The uninstall entry and Start Menu shortcut are registered for the current Windows user; uninstall removes those entries and schedules the installation folder for deletion after the running launcher closes.
 
-## Included behavior
+## Notes
 
-- `hexium://` and `bbclient://` link parsing
-- Per-client archive and executable SHA-256 checks
-- Safe ZIP extraction
-- Client AppSettings.xml generation and verification
-- Place-year lookup and PlaceLauncher readiness polling
-- Windows protocol registration
-- Verified voice helper download and launch
-- Launcher update manifest validation and verified update download
-- Launcher UI, client install/repair, play, logging, and protocol removal
-
-The original project also includes process-memory FPS patching, client public-key resigning, process mitigation attributes, and Discord Rich Presence. Those native integrations have not been ported in this version and are not represented as working features. The update module downloads and verifies an update but does not yet replace the running executable.
+- The launcher requires Windows. Registry registration, process mitigation, process memory features, and Discord IPC are Windows-specific.
+- Client downloads and the update manifest are served by Hexium. If those endpoints or package hashes change, update the profile constants and verify the new hashes before release.
+- FPS unlocking and key replacement are best-effort operations. The launcher logs failures and does not stop a game launch if either optional patch cannot be applied.
+- The 2015 option is a compatibility alias for the 2016 package because the original project did not ship a separate 2015 archive.
