@@ -1,4 +1,4 @@
-# Hexium Rust Fork Launcher
+# Hexium Launcher Rust Fork
 
 The Rust rewrite of the Hexium Roblox revival launcher. Built to manage Hexium client installations, handle game joining, register Windows protocols, and keep the launcher updated.
 
